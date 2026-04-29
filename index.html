@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Code & Morada</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f0f0f;
+      color: #f0f0f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: #111;
+      border-radius: 10px;
+      padding: 4px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      color: #888;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 0;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab-btn.active { background: #2a2a2a; color: #f0f0f0; }
+    .tab-btn:hover:not(.active) { color: #ccc; }
+
+    /* Panels */
+    .panel { display: none; flex-direction: column; gap: 20px; }
+    .panel.active { display: flex; }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    h2 span { color: #6366f1; }
+
+    /* Sub-tabs (input mode) */
+    .sub-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .sub-tab-btn {
+      background: #111;
+      border: 1px solid #2a2a2a;
+      color: #888;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .sub-tab-btn.active {
+      background: #1e1e3a;
+      border-color: #6366f1;
+      color: #a5b4fc;
+    }
+
+    .sub-tab-btn:hover:not(.active) { color: #ccc; }
+
+    .input-mode { display: none; flex-direction: column; gap: 12px; }
+    .input-mode.active { display: flex; }
+
+    /* Inputs */
+    .input-row { display: flex; gap: 10px; }
+
+    .coords-row { display: flex; gap: 8px; }
+
+    input[type="url"],
+    input[type="text"] {
+      flex: 1;
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: #f0f0f0;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+      min-width: 0;
+    }
+
+    input::placeholder { color: #555; }
+    input:focus { border-color: #6366f1; }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      transition: opacity 0.15s, background 0.15s;
+    }
+
+    button:active { opacity: 0.8; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: #6366f1;
+      color: #fff;
+      padding: 12px 20px;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: #4f51d8; }
+
+    /* QR */
+    .qr-area { display: none; flex-direction: column; align-items: center; gap: 20px; }
+    .qr-area.visible { display: flex; }
+
+    .qr-wrapper {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      display: inline-flex;
+    }
+
+    #qr-canvas canvas,
+    #qr-canvas img { display: block; }
+
+    .btn-download {
+      background: #22c55e;
+      color: #fff;
+      padding: 12px 28px;
+      font-size: 1rem;
+    }
+
+    .btn-download:hover { background: #16a34a; }
+
+    /* Address result */
+    .address-result { display: none; flex-direction: column; gap: 12px; }
+    .address-result.visible { display: flex; }
+
+    .address-box {
+      background: #111;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 16px;
+      font-size: 1rem;
+      line-height: 1.6;
+      color: #f0f0f0;
+    }
+
+    .address-box .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #555;
+      margin-bottom: 6px;
+    }
+
+    .btn-copy {
+      background: #334155;
+      color: #f0f0f0;
+      padding: 11px 20px;
+      align-self: flex-start;
+    }
+
+    .btn-copy:hover { background: #475569; }
+    .btn-copy.copied { background: #22c55e; color: #fff; }
+
+    /* Spinner */
+    .spinner {
+      display: none;
+      width: 22px;
+      height: 22px;
+      border: 2px solid #333;
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+
+    .spinner.visible { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Error */
+    .error { color: #f87171; font-size: 0.875rem; display: none; }
+    .error.visible { display: block; }
+  </style>
+</head>
+<body>
+  <div class="card">
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="qr">QR Code</button>
+      <button class="tab-btn" data-tab="address">Morada</button>
+    </div>
+
+    <!-- QR Code panel -->
+    <div class="panel active" id="panel-qr">
+      <h2>Gerar <span>QR Code</span></h2>
+
+      <div class="input-row">
+        <input type="url" id="qr-input" placeholder="https://exemplo.com" autocomplete="off" />
+        <button class="btn-primary" id="btn-generate">Gerar</button>
+      </div>
+
+      <p class="error" id="qr-error">Por favor, insira uma URL válida.</p>
+
+      <div class="qr-area" id="qr-area">
+        <div class="qr-wrapper">
+          <div id="qr-canvas"></div>
+        </div>
+        <button class="btn-download" id="btn-download">Baixar imagem</button>
+      </div>
+    </div>
+
+    <!-- Address panel -->
+    <div class="panel" id="panel-address">
+      <h2>Morada do <span>Google Maps</span></h2>
+
+      <div class="sub-tabs">
+        <button class="sub-tab-btn active" data-mode="link">Link do Maps</button>
+        <button class="sub-tab-btn" data-mode="coords">Coordenadas</button>
+      </div>
+
+      <!-- Mode: link -->
+      <div class="input-mode active" id="mode-link">
+        <div class="input-row">
+          <input type="url" id="maps-input" placeholder="https://maps.app.goo.gl/..." autocomplete="off" />
+          <button class="btn-primary" id="btn-lookup">Buscar</button>
+        </div>
+      </div>
+
+      <!-- Mode: coordinates -->
+      <div class="input-mode" id="mode-coords">
+        <div class="input-row">
+          <input type="text" id="coord-input" placeholder="38.7169, -9.1399" autocomplete="off" />
+          <button class="btn-primary" id="btn-lookup-coords">Buscar</button>
+        </div>
+      </div>
+
+      <p class="error" id="maps-error"></p>
+
+      <div class="spinner" id="spinner"></div>
+
+      <div class="address-result" id="address-result">
+        <div class="address-box">
+          <div class="label">Morada completa</div>
+          <div id="address-text"></div>
+        </div>
+        <button class="btn-copy" id="btn-copy">Copiar morada</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    // --- Main tabs ---
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // --- Sub-tabs (address input mode) ---
+    document.querySelectorAll(".sub-tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sub-tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".input-mode").forEach(m => m.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("mode-" + btn.dataset.mode).classList.add("active");
+        resetAddressResult();
+      });
+    });
+
+    // --- QR Code ---
+    const qrInput     = document.getElementById("qr-input");
+    const btnGenerate = document.getElementById("btn-generate");
+    const btnDownload = document.getElementById("btn-download");
+    const qrArea      = document.getElementById("qr-area");
+    const qrCanvas    = document.getElementById("qr-canvas");
+    const qrError     = document.getElementById("qr-error");
+
+    function isValidUrl(str) {
+      try {
+        const u = new URL(str);
+        return u.protocol === "http:" || u.protocol === "https:";
+      } catch { return false; }
+    }
+
+    function generateQR() {
+      const url = qrInput.value.trim();
+      qrError.classList.remove("visible");
+      if (!isValidUrl(url)) { qrError.classList.add("visible"); qrArea.classList.remove("visible"); return; }
+      qrCanvas.innerHTML = "";
+      new QRCode(qrCanvas, { text: url, width: 220, height: 220, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+      qrArea.classList.add("visible");
+    }
+
+    btnGenerate.addEventListener("click", generateQR);
+    qrInput.addEventListener("keydown", e => { if (e.key === "Enter") generateQR(); });
+
+    btnDownload.addEventListener("click", () => {
+      const canvas = qrCanvas.querySelector("canvas");
+      if (!canvas) return;
+      const padding = 20, size = canvas.width + padding * 2;
+      const out = document.createElement("canvas");
+      out.width = size; out.height = size;
+      const ctx = out.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(canvas, padding, padding);
+      const link = document.createElement("a");
+      link.download = "qrcode.png";
+      link.href = out.toDataURL("image/png");
+      link.click();
+    });
+
+    // --- Address ---
+    const mapsInput     = document.getElementById("maps-input");
+    const btnLookup     = document.getElementById("btn-lookup");
+    const coordInput    = document.getElementById("coord-input");
+    const btnLookupCoords = document.getElementById("btn-lookup-coords");
+    const mapsError     = document.getElementById("maps-error");
+    const spinner       = document.getElementById("spinner");
+    const addressResult = document.getElementById("address-result");
+    const addressText   = document.getElementById("address-text");
+    const btnCopy       = document.getElementById("btn-copy");
+
+    function resetAddressResult() {
+      mapsError.classList.remove("visible");
+      addressResult.classList.remove("visible");
+    }
+
+    function extractCoordsFromUrl(url) {
+      let m = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (m) return { lat: m[1], lng: m[2] };
+      m = url.match(/[?&]q=(-?\d+\.\d+)[,%2C]+(-?\d+\.\d+)/i);
+      if (m) return { lat: m[1], lng: m[2] };
+      m = url.match(/[?&]ll=(-?\d+\.\d+),(-?\d+\.\d+)/i);
+      if (m) return { lat: m[1], lng: m[2] };
+      // center param
+      m = url.match(/[?&]center=(-?\d+\.\d+)[,%2C]+(-?\d+\.\d+)/i);
+      if (m) return { lat: m[1], lng: m[2] };
+      return null;
+    }
+
+    function extractCoordsFromHtml(html) {
+      // Try every coordinate-like pattern in the page source
+      const patterns = [
+        /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+        /\\"lat\\":(-?\d+\.\d+),\\"lng\\":(-?\d+\.\d+)/,
+        /"lat":(-?\d+\.\d+),"lng":(-?\d+\.\d+)/,
+        /\[(-?\d+\.\d+),(-?\d+\.\d+)\]/,
+      ];
+      for (const p of patterns) {
+        const m = html.match(p);
+        if (m) {
+          const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+          if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)
+            return { lat: m[1], lng: m[2] };
+        }
+      }
+      return null;
+    }
+
+    async function fetchViaProxy(url) {
+      // Try allorigins — returns { contents, status: { url, http_code } }
+      const res = await fetch("https://api.allorigins.win/get?url=" + encodeURIComponent(url));
+      if (!res.ok) throw new Error("proxy_fail");
+      return res.json();
+    }
+
+    function setBusy(busy) {
+      btnLookup.disabled = busy;
+      btnLookupCoords.disabled = busy;
+      spinner.classList.toggle("visible", busy);
+    }
+
+    async function reverseGeocode(lat, lng) {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1`,
+        { headers: { "Accept-Language": "pt" } }
+      );
+      if (!res.ok) throw new Error("nominatim_fail");
+      return res.json();
+    }
+
+    function showAddress(displayName) {
+      addressText.textContent = displayName;
+      addressResult.classList.add("visible");
+      btnCopy.textContent = "Copiar morada";
+      btnCopy.classList.remove("copied");
+    }
+
+    function showError(msg) {
+      mapsError.textContent = msg;
+      mapsError.classList.add("visible");
+    }
+
+    async function lookupFromLink() {
+      const raw = mapsInput.value.trim();
+      resetAddressResult();
+
+      if (!isValidUrl(raw)) { showError("Insira um link válido do Google Maps."); return; }
+
+      setBusy(true);
+      try {
+        let coords = extractCoordsFromUrl(raw);
+
+        if (!coords) {
+          // Fetch through proxy to resolve short URL and/or read page source
+          const data = await fetchViaProxy(raw);
+          const finalUrl = data?.status?.url || "";
+
+          coords = extractCoordsFromUrl(finalUrl) || extractCoordsFromHtml(data?.contents || "");
+        }
+
+        if (!coords) {
+          showError("Não foi possível extrair as coordenadas. Tente usar o modo 'Coordenadas' ou copie o link completo do Google Maps.");
+          return;
+        }
+
+        const geo = await reverseGeocode(coords.lat, coords.lng);
+        if (!geo || geo.error) { showError("Não foi possível obter a morada para essas coordenadas."); return; }
+        showAddress(geo.display_name);
+      } catch {
+        showError("Erro ao buscar a morada. Verifique a ligação e tente novamente.");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function lookupFromCoords() {
+      const parts = coordInput.value.trim().split(/[\s,;]+/);
+      resetAddressResult();
+
+      const lat = parts[0], lng = parts[1];
+      const latNum = parseFloat(lat), lngNum = parseFloat(lng);
+      if (isNaN(latNum) || isNaN(lngNum) || latNum < -90 || latNum > 90 || lngNum < -180 || lngNum > 180) {
+        showError("Insira coordenadas válidas no formato: 38.7169, -9.1399");
+        return;
+      }
+
+      setBusy(true);
+      try {
+        const geo = await reverseGeocode(lat, lng);
+        if (!geo || geo.error) { showError("Não foi possível obter a morada para essas coordenadas."); return; }
+        showAddress(geo.display_name);
+      } catch {
+        showError("Erro ao buscar a morada. Verifique a ligação e tente novamente.");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    btnLookup.addEventListener("click", lookupFromLink);
+    mapsInput.addEventListener("keydown", e => { if (e.key === "Enter") lookupFromLink(); });
+
+    btnLookupCoords.addEventListener("click", lookupFromCoords);
+    coordInput.addEventListener("keydown", e => { if (e.key === "Enter") lookupFromCoords(); });
+
+    btnCopy.addEventListener("click", () => {
+      navigator.clipboard.writeText(addressText.textContent).then(() => {
+        btnCopy.textContent = "Copiado!";
+        btnCopy.classList.add("copied");
+        setTimeout(() => { btnCopy.textContent = "Copiar morada"; btnCopy.classList.remove("copied"); }, 2000);
+      });
+    });
+  </script>
+</body>
+</html>
